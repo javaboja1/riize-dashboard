@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIIZE 라이즈 모니터</title>
+  <style>
+    :root {
+      --bg: #09090f; --surface: #13131f; --surface2: #1c1c2e;
+      --border: #2d2d45; --text: #e2e2f0; --muted: #6b6b8a;
+      --accent: #a78bfa; --accent2: #c084fc; --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', 'Apple SD Gothic Neo', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 0 0 60px; }
+    header { background: linear-gradient(135deg, #1a0533 0%, #0d1a3a 100%); border-bottom: 1px solid var(--border); padding: 32px 24px 24px; text-align: center; position: relative; }
+    header h1 { font-size: 28px; font-weight: 700; color: var(--accent2); letter-spacing: -0.5px; margin-bottom: 6px; }
+    header p { color: var(--muted); font-size: 13px; }
+    .lang-bar { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; }
+    .lang-btn { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
+    .lang-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .stats { display: flex; gap: 12px; max-width: 900px; margin: 24px auto 0; padding: 0 16px; flex-wrap: wrap; justify-content: center; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 24px; text-align: center; min-width: 140px; }
+    .stat-card .num { font-size: 24px; font-weight: 700; color: var(--accent); }
+    .stat-card .label { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .update-bar { max-width: 900px; margin: 16px auto 0; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .update-time { font-size: 12px; color: var(--muted); }
+    #trans-status { font-size: 12px; color: var(--accent); display: none; }
+    .refresh-btn { font-size: 12px; color: var(--accent); cursor: pointer; background: none; border: 1px solid var(--border); border-radius: 6px; padding: 4px 12px; white-space: nowrap; }
+    .refresh-btn:hover { background: var(--surface2); }
+    .filter-bar { max-width: 900px; margin: 16px auto 0; padding: 0 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-btn { font-size: 12px; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .15s; }
+    .filter-btn.active, .filter-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .sort-bar { max-width: 900px; margin: 8px auto 0; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+    .sort-label { font-size: 12px; color: var(--muted); }
+    .sort-btn { font-size: 12px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .15s; }
+    .sort-btn.active { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+    .table-wrap { max-width: 900px; margin: 16px auto 0; padding: 0 16px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    thead th { background: var(--surface2); color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; padding: 12px 16px; text-align: left; }
+    tbody tr { border-top: 1px solid var(--border); transition: background .1s; }
+    tbody tr:hover td { background: var(--surface2); }
+    tbody tr.event-row td { background: #1a1040; }
+    tbody tr.event-row:hover td { background: #1f1550; }
+    td { padding: 12px 16px; vertical-align: top; }
+    td.date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 500; color: #fff; white-space: nowrap; }
+    a { color: var(--blue); text-decoration: none; font-size: 13px; line-height: 1.5; }
+    a:hover { color: var(--accent); text-decoration: underline; }
+    .empty { text-align: center; padding: 60px; color: var(--muted); line-height: 2; }
+    .hidden { display: none !important; }
+    footer { text-align: center; margin-top: 40px; color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="lang-bar">
+    <button class="lang-btn" id="btn-ko" onclick="setLang('ko')">🇰🇷 KO</button>
+    <button class="lang-btn" id="btn-ja" onclick="setLang('ja')">🇯🇵 JA</button>
+  </div>
+  <h1>🎤 <span data-i18n="title">RIIZE 라이즈 공연/이벤트 모니터</span></h1>
+  <p data-i18n="subtitle">X (Twitter) · SM Entertainment 뉴스룸 자동 수집</p>
+</header>
+<div class="stats">
+  <div class="stat-card"><div class="num">58</div><div class="label" data-i18n="totalLabel">전체 수집 건수</div></div>
+  <div class="stat-card"><div class="num" style="color:#f59e0b">24</div><div class="label" data-i18n="eventLabel">⭐ 공연/이벤트</div></div>
+</div>
+<div class="update-bar">
+  <span class="update-time"><span data-i18n="lastUpdated">마지막 업데이트:</span> 2026-06-24 20:19:53</span>
+  <span id="trans-status"></span>
+  <button class="refresh-btn" onclick="location.reload()" data-i18n="refresh">새로고침</button>
+</div>
+<div class="filter-bar">
+  <button class="filter-btn active" onclick="filterRows('all', this)" data-i18n="filterAll">전체</button>
+  <button class="filter-btn" onclick="filterRows('event', this)" data-i18n="filterEvent">⭐ 공연/이벤트</button>
+  <button class="filter-btn" onclick="filterRows('x_RIIZE_official', this)">RIIZE 공식 X</button>
+  <button class="filter-btn" onclick="filterRows('x_riize_weverse', this)">RIIZE Weverse X</button>
+  <button class="filter-btn" onclick="filterRows('x_SMTOWNGLOBAL', this)">SMTOWN X</button>
+  <button class="filter-btn" onclick="filterRows('sm_newsroom', this)" data-i18n="filterSM">SM 뉴스룸</button>
+</div>
+<div class="sort-bar">
+  <span class="sort-label" data-i18n="sortLabel">정렬:</span>
+  <button class="sort-btn" id="sort-desc" onclick="sortRows('desc')" data-i18n="sortDesc">최신순</button>
+  <button class="sort-btn" id="sort-asc" onclick="sortRows('asc')" data-i18n="sortAsc">오래된순</button>
+</div>
+<div class="table-wrap">
+  <table id="news-table">
+    <thead><tr>
+      <th style="width:170px" data-i18n="colSource">출처</th>
+      <th data-i18n="colContent">내용</th>
+      <th style="width:110px" data-i18n="colPublished">발표일시</th>
+      <th style="width:110px" data-i18n="colDate">수집일시</th>
+    </tr></thead>
+    <tbody id="news-body">
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068622255769505816#m" target="_blank" rel="noopener"><span class="item-text">#사장님귀는당나귀귀 👂👂 #RIIZE #라이즈 #RISEandREALIZE #dyd #RIIZE_dyd</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 18:37</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/SpotifyKpop/status/2068619943541653550#m" target="_blank" rel="noopener"><span class="item-text">RT by @RIIZE_official: the RIIZE boys moved their heads, hips, shoulders and toes for the title of certified pro dancers 🕺 catch @RIIZE_official's Spotify Idol Party at 8PM KST today on our YouTube channel! http://www.youtube.com/@SpotifyKR</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 18:37</td>
+        </tr>
+        <tr class="event-row" data-date="2026-05-15">
+          <td><span class="badge" style="background:#065f46"><span class="src-text">SM Entertainment 뉴스룸</span></span></td>
+          <td><a href="https://www.smentertainment.com/newsroom/6%ec%9b%94-%ec%bb%b4%eb%b0%b1-%eb%9d%bc%ec%9d%b4%ec%a6%88-%eb%b2%8c%ec%8d%a8-%ed%95%ab%ed%95%98%eb%8b%a4-%eb%8c%80%ed%95%99-%ec%b6%95%ec%a0%9c-%ec%b6%9c%ea%b2%a9%ed%95%9c/" target="_blank" rel="noopener"><span class="item-text">‘6월 컴백’ 라이즈, 벌써 핫하다! 대학 축제 출격한 ‘페스티벌 최강자’ 2026.05.15</span> ⭐</a></td>
+          <td class="date">2026-05-15</td>
+          <td class="date">2026-06-21 18:37</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068602200079974726#m" target="_blank" rel="noopener"><span class="item-text">You and I, we'll last forever #RIIZE #라이즈 #RISEandREALIZE #dyd #RIIZE_dyd #인기가요</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 17:48</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068601805802819709#m" target="_blank" rel="noopener"><span class="item-text">#인기가요🧡 'Do your dance' ➫ https://tv.naver.com/v/101601112 #RIIZE #라이즈 #RISEandREALIZE #dyd #RIIZE_dyd</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 17:48</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068597656239362066#m" target="_blank" rel="noopener"><span class="item-text">#인기가요🧡 'D-D-Done' ➫ https://tv.naver.com/v/101600957 #RIIZE #라이즈 #RISEandREALIZE #D_D_Done #RIIZE_D_D_Done</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 17:48</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/SpotifyKR/status/2068559782777434469#m" target="_blank" rel="noopener"><span class="item-text">RT by @RIIZE_official: 🥠💚 포춘 쿠키 믹스로 사진 꾸미는 법
+
+1️⃣ 아래 링크에서 오늘의 포춘 쿠키 만들기
+https://open.spotify.com/presents/fortunecookiemix 
+2️⃣ 나만의 ‘포춘 쿠키 믹스’ 쉐어 카드 저장하기
+3️⃣ 내 사진 위에 얹어서 꾸미기</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/SpotifyKR/status/2068559540484772349#m" target="_blank" rel="noopener"><span class="item-text">RT by @RIIZE_official: [#포춘쿠키믹스 🥠]
+
+라 : 라이즈가 포춘 쿠키 믹스로 사꾸 한 거 봤음?
+이 : 이거 자랑하고 싶어서 혼났음
+즈 : 즈응말 즈은짜 귀엽다 ㅋ
+
+@RIIZE_official #스포티파이 #Spotify #RIIZE #라이즈 #사꾸 #사진꾸미기</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068547004117274990#m" target="_blank" rel="noopener"><span class="item-text">빰빰빰 등장 🕺
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#릴레이댄스</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sun, 21 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068545890789507358#m" target="_blank" rel="noopener"><span class="item-text">[릴레이댄스] RIIZE(라이즈) - Do your dance (4K)
+
+https://youtu.be/GdPjDq8KwPs?si=KScivLPbIvsu6C98
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#릴레이댄스</span></a></td>
+          <td class="date">Sun, 21 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068313418462015784#m" target="_blank" rel="noopener"><span class="item-text">우리 우정반지 💍 어때? 
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#마이리틀데이</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068306252019753421#m" target="_blank" rel="noopener"><span class="item-text">#놀라운토요일 🦊🐰🥕
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068302887508451425#m" target="_blank" rel="noopener"><span class="item-text">[SUB] 우당탕탕 쇼타로의 공방에 초대합니다🔨💍ㅣ마이리틀데이ㅣRIIZE 쇼타로
+
+https://youtu.be/JQqtJfKjqh4
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#마이리틀데이</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068281425531744738#m" target="_blank" rel="noopener"><span class="item-text">RIIZE at RAPBEAT 2026
+
+#RIIZE #라이즈 
+#RISEandREALIZE 
+#RAPBEAT</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068265435292983579#m" target="_blank" rel="noopener"><span class="item-text">최강창민, 찬열 선배님들과 🏃🏃
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#최씨크루</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068257665378365819#m" target="_blank" rel="noopener"><span class="item-text">[최씨크루] &quot;브리즈들 때문에 달리는 거야🧡&quot; 얼굴 박사 라이즈랑 달리면 올여름 라이즈 거라고 외치게 됨💦 | RIIZE 원빈&amp;앤톤 편
+
+https://youtu.be/Qjk7eQqAxxQ 
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#최씨크루</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068238716070670539#m" target="_blank" rel="noopener"><span class="item-text">RIIZE at Ulsan Music Festival! 🎤🔥
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#음악중심</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068238265204011024#m" target="_blank" rel="noopener"><span class="item-text">#음악중심🧡
+
+'Do your dance'
+➫ https://naver.me/GRDPeG0I
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068237209120149851#m" target="_blank" rel="noopener"><span class="item-text">#음악중심🧡
+
+'Bag Bad Back'
+➫ https://tv.naver.com/v/101559360
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#BagBadBack #RIIZE_BagBadBack
+#ODYSSEY</span></a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068197205404692664#m" target="_blank" rel="noopener"><span class="item-text">R to @RIIZE_official: SMTOWN 채널에서는
+24시간 다양한 SM 아티스트 음악 콘텐츠를 시청하실 수 있습니다.
+
+또한 매주 토요일 오후 7시에는
+특별 공연 콘텐츠도 함께 만나보세요.
+
+※ 공연 콘텐츠 서비스 지역: 한국, 브라질, 멕시코, 호주, 뉴질랜드
+
+On the SMTOWN channel, enjoy 24/7 music content from SM artists.
+
+You can also catch special concert programming every Saturday at 7 PM local tim</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068197158193680886#m" target="_blank" rel="noopener"><span class="item-text">2026 RIIZE CONCERT TOUR [RIIZING LOUD] FINALE IN SEOUL을 다시 만나볼 수 있어요!
+
+6월 27일(토) 오후 7시, 삼성 TV 플러스에서 함께해요.
+
+‘SMTOWN’을 검색하고 즐겨찾기한 뒤,
+RIIZE의 무대를 다시 즐겨보세요!
+
+Don’t miss 2026 RIIZE CONCERT TOUR [RIIZING LOUD] FINALE IN SEOUL!
+
+Tune in on Saturday, June 27 at 7 PM local time via Samsung TV Plus.
+
+Search an</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/ClashMagazine/status/2067904054471102780#m" target="_blank" rel="noopener"><span class="item-text">RT by @RIIZE_official: Displaying Their Honesty: RIIZE Take Their Next Step
+
+CLASH sits down with the six-member K-Pop phenomenon...
+
+https://www.clashmusic.com/features/displaying-honesty-riize-take-their-next-step/
+
+#RIIZE</span></a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068179546785087844#m" target="_blank" rel="noopener"><span class="item-text">RIIZE와 함께하는 스포티파이 리스닝 파티에서 곧 만나요🧡
+See you soon at RIIZE's LIVE Spotify Listening Party🧡
+
+🎙June 20, 1PM KST
+🔗 http://party.spotify.com/event/2QMR8hIl9WU6rzPizoIr5F
+
+*available only for Premium users in select regions
+#SpotifyListeningParty
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+@SpotifyKR @Spoti</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2068170012582650330#m" target="_blank" rel="noopener"><span class="item-text">라이즈 따라 서울 곳곳이 반짝! ‘Do your dance’ 컴백 프로모션 화제
+‘파란빛’ 남산 N서울타워 + ‘600초 눈맞춤’ 코엑스 + ‘250평’ 팝업스토어
+
+https://m.entertain.naver.com/home/article/396/0000747378
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2067967518493606221#m" target="_blank" rel="noopener"><span class="item-text">RIIZE is all over Seoul with #YouTubeKorea 🧡
+Stream &quot;II - The 2nd Mini Album&quot; now and check out 'Do your dance' MV on YouTube!
+
+🎧 https://RIIZE.lnk.to/two/YouTubeMusic
+🕺🏻 'Do your dance' MV https://youtu.be/HDGCTtuW-Yo
+
+#RIIZE #라이즈
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+@youtube @youtubemusic</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#1d4ed8"><span class="src-text">RIIZE 공식 X</span></span></td>
+          <td><a href="https://x.com/RIIZE_official/status/2067958470960357416#m" target="_blank" rel="noopener"><span class="item-text">[UNFILTERED CAM] RIIZE ANTON(앤톤) 'Do your dance' 4K | STUDIO CHOOM ORIGINAL
+
+http://youtu.be/jwUOCU0XcZ0
+
+#RIIZE #라이즈
+#ANTON #앤톤
+#RISEandREALIZE
+#dyd #RIIZE_dyd
+#STUDIOCHOOM #스튜디오춤</span></a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016493603108114772#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: “It’s really exciting. we’re in the final stages of preparing All of You now, so I’m really looking forward to it~ 🩷🏂 BRIIZE, please look forward to it a lot too 💌 ㅎㅎ”</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016387380564132196#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: Image</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016386984630157549#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: “got to see much more of the city this time around, and it was beautiful. love u lah 🧡
+#thanksbriizeforrecommendingthelaksaitwasgood
+#singlish
+#shiok
+#cusoon
+some pics by sungchan 😎 📸”</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016386981325148572#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: “we've come this far and that we're almost at the end of this journey that seemed so daunting in the beginning. but with each stop came so many great memories, so happy vibes all around.. we will see u again soon 🦁 ”</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016386976950493210#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: “of the briize that could and couldn't attend.. and thank you all for your support and we promise to go back soon!  as I had said at the concert, as we near our last few shows of this tour, it feels almost bittersweet in a way, that..”</span> ⭐</a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016386276493295761#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: Media</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016386236186083418#m" target="_blank" rel="noopener"><span class="item-text">#SHOTARO 🌟 wrote a post
+
+“Singapore 🇸🇬 I had so much fun ❤ I’ll come back again 🦦🧡”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016385799894548768#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: “from when I was younger. Maybe that’s why plus the nice weather and the beautiful scenery, it felt even more specialㅋㅋㅋ I’ll definitely come back again, to meet BRIIZE and to walk these streets once more. love you more than pepper crab 🦀”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016385796702667086#m" target="_blank" rel="noopener"><span class="item-text">#SOHEE 🌟 wrote a post
+
+“Singapore, can lah? Can can!
+Seeing the audience seats filled even more than last year made me feel so grateful to BRIIZE for waiting for us. Walking around the streets of Singapore felt like a childhood field trip, or a family vacation..”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Wed, 28 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2016384780779323494#m" target="_blank" rel="noopener"><span class="item-text">#SUNGCHAN 🌟 wrote a post
+
+“See you again, Singapore 😁🇸🇬”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Wed, 28 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 24 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2014910974965534917#m" target="_blank" rel="noopener"><span class="item-text">#ANTON 🌟 created a moment 
+
+“everyone check it out
+sm universe opening 🙂‍↕️🎊”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Sat, 24 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Sat, 24 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2014910063564206550#m" target="_blank" rel="noopener"><span class="item-text">#SOHEE 🌟 wrote a post
+
+“nice weather in Singapore”
+
+#RIIZE #라이즈</span></a></td>
+          <td class="date">Sat, 24 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Tue, 20 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2013626900879429888#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: 260120 #SOHEE #소희 replied to a fan 💬
+
+👤: is there a secret to smiling so brightly?
+💂‍♀️: i got it from briize</span></a></td>
+          <td class="date">Tue, 20 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Tue, 20 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2013626623531098266#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: 260120 #SOHEE #소희 replied to a fan 💬
+
+👤: what kind of halo-halo did you tryㅋㅋㅋ was it good
+💂‍♀️: i just made it myself ㅋㅋㅋ</span></a></td>
+          <td class="date">Tue, 20 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="" data-date="Tue, 20 Jan 2026">
+          <td><span class="badge" style="background:#7c3aed"><span class="src-text">RIIZE Weverse X</span></span></td>
+          <td><a href="https://x.com/riize_weverse/status/2013626086278541634#m" target="_blank" rel="noopener"><span class="item-text">R to @riize_weverse: 260120 #SOHEE #소희 replied to a fan 💬
+
+👤: i’ve tried halo-halo~~!! it was seriously a whole new world.
+💂‍♀️: oh, so you know it.</span></a></td>
+          <td class="date">Tue, 20 Jan 2026</td>
+          <td class="date">2026-06-21 14:44</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/SJofficial/status/2068348221290946840#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: RYEOWOOK 려욱 'Runaway' MV Teaser Images 01
+
+RYEOWOOK 려욱 The 1st Single 【Runaway】 
+➫ 2026.06.23 6PM (KST)
+
+💿Pre-order
+https://RYEOWOOK.lnk.to/Runaway
+
+#슈퍼주니어 #SUPERJUNIOR
+#려욱 #RYEOWOOK
+#Runaway #RYEOWOOK_Runaway</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/SJofficial/status/2068348190131368115#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: RYEOWOOK 려욱 'Runaway' MV Teaser
+
+RYEOWOOK 려욱 The 1st Single 【Runaway】 
+➫ 2026.06.23 6PM (KST)
+
+💿Pre-order
+https://RYEOWOOK.lnk.to/Runaway
+
+#슈퍼주니어 #SUPERJUNIOR
+#려욱 #RYEOWOOK
+#Runaway #RYEOWOOK_Runaway</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Sat, 20 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/nctwishofficial/status/2068257569110712508#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: NCT WISH 엔시티 위시 'BOY MEETS GIRL' MV Teaser
+
+NCT WISH Japan Double A-Side Single
+【YO-I-DON! / BOY MEETS GIRL】 
+➫ 2026.07.15 Release
+
+💿 Pre-order
+http://NCT-WISH.lnk.to/YID_BMG 
+
+EVERYTHING, ALL AT ONCE, NEO
+http://2026NCT.COM
+
+#NCTWISH
+#YO_I_DON! #NCTWISH_YO_I_DON! 
+#BOYMEETSGIRL</span> ⭐</a></td>
+          <td class="date">Sat, 20 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067985761211949348#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: Hearts2Hearts 하츠투하츠 'Lemon Tang' MV Teaser
+
+Hearts2Hearts The 2nd Mini Album 
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+ 💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠 #H2H
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804717565288950#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #A_NA
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804682463150138#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #JUUN
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804658001907832#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #YE_ON
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804641266700762#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #IAN
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804628591468717#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #JIWOO
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804608706294148#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #STELLA
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804587294355687#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #CARMEN
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Fri, 19 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067804571909677446#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: MV TEASER IMAGE #YUHA
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Fri, 19 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Thu, 18 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067442182269919678#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: TRACKLIST
+
+Hearts2Hearts The 2nd Mini Album 
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+ 💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠 #H2H 
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Thu, 18 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Wed, 17 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067079893083668732#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: TEASER IMAGE : LEMON BEACH #IAN
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Wed, 17 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Wed, 17 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067079881276670392#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: TEASER IMAGE : LEMON BEACH #YE_ON
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Wed, 17 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Wed, 17 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067079866038763896#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: TEASER IMAGE : LEMON BEACH #CARMEN
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Wed, 17 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr>
+        <tr class="event-row" data-date="Wed, 17 Jun 2026">
+          <td><span class="badge" style="background:#0369a1"><span class="src-text">SMTOWN Global X</span></span></td>
+          <td><a href="https://x.com/Hearts2Hearts/status/2067079855087505499#m" target="_blank" rel="noopener"><span class="item-text">RT by @SMTOWNGLOBAL: TEASER IMAGE : LEMON BEACH #STELLA
+
+Hearts2Hearts The 2nd Mini Album
+【Lemon Tang】
+➫ 2026.06.22 6PM (KST)
+
+💿Pre-save/add/order
+https://Hearts2Hearts.lnk.to/LemonTang
+
+#Hearts2Hearts #하츠투하츠
+#LemonTang #Hearts2Hearts_LemonTang</span> ⭐</a></td>
+          <td class="date">Wed, 17 Jun 2026</td>
+          <td class="date">2026-06-21 14:45</td>
+        </tr></tbody>
+  </table>
+</div>
+<footer data-i18n="footer">riize_monitor.py 로 수집 · RIIZE 라이즈 공식 계정 정보만 포함</footer>
+<script>
+  const I18N = {
+    ko: {
+      title: 'RIIZE 라이즈 공연/이벤트 모니터',
+      subtitle: 'X (Twitter) · SM Entertainment 뉴스룸 자동 수집',
+      totalLabel: '전체 수집 건수', eventLabel: '⭐ 공연/이벤트',
+      lastUpdated: '마지막 업데이트:', refresh: '새로고침',
+      filterAll: '전체', filterEvent: '⭐ 공연/이벤트', filterSM: 'SM 뉴스룸',
+      colSource: '출처', colContent: '내용', colPublished: '발표일시', colDate: '수집일시',
+      sortLabel: '정렬:', sortDesc: '최신순', sortAsc: '오래된순',
+      footer: 'riize_monitor.py 로 수집 · RIIZE 라이즈 공식 계정 정보만 포함',
+    },
+    ja: {
+      title: 'RIIZE ライズ 公演/イベント モニター',
+      subtitle: 'X (Twitter) · SM Entertainment ニュースルーム 自動収集',
+      totalLabel: '全収集件数', eventLabel: '⭐ 公演/イベント',
+      lastUpdated: '最終更新:', refresh: '更新',
+      filterAll: 'すべて', filterEvent: '⭐ 公演/イベント', filterSM: 'SM ニュースルーム',
+      colSource: '出典', colContent: '内容', colPublished: '発表日時', colDate: '収集日時',
+      sortLabel: '並べ替え:', sortDesc: '新しい順', sortAsc: '古い順',
+      footer: 'riize_monitor.py で収集 · RIIZE ライズ 公式アカウント情報のみ',
+    }
+  };
+  const SOURCE_JA = {
+    'RIIZE 공식 X': 'RIIZE 公式 X',
+    'RIIZE Weverse X': 'RIIZE Weverse X',
+    'SMTOWN Global X': 'SMTOWN Global X',
+    'SM Entertainment 뉴스룸': 'SM Entertainment ニュースルーム',
+  };
+  const CACHE_KEY = 'riizeTransCache_v2';
+  function getCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch(e) { return {}; }
+  }
+  function saveCache(c) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch(e) {}
+  }
+  async function translateText(text, tl) {
+    if (!text || tl === 'ko') return text;
+    const cache = getCache();
+    const ckey = tl + ':' + text.substring(0, 150);
+    if (cache[ckey]) return cache[ckey];
+    try {
+      await new Promise(function(r) { setTimeout(r, 60); });
+      const res = await fetch(
+        'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + tl + '&dt=t&q=' + encodeURIComponent(text)
+      );
+      const data = await res.json();
+      const translated = data[0].map(function(c) { return c[0]; }).join('');
+      cache[ckey] = translated;
+      saveCache(cache);
+      return translated;
+    } catch(e) { return text; }
+  }
+  async function applyLang(lang) {
+    localStorage.setItem('riizeLang', lang);
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function(el) {
+      const key = el.dataset.i18n;
+      if (I18N[lang] && I18N[lang][key]) el.textContent = I18N[lang][key];
+    });
+    document.getElementById('btn-ko').classList.toggle('active', lang === 'ko');
+    document.getElementById('btn-ja').classList.toggle('active', lang === 'ja');
+
+    // 출처 배지 번역 (고정 매핑)
+    document.querySelectorAll('#news-body .src-text').forEach(function(el) {
+      if (!el.dataset.ko) el.dataset.ko = el.textContent.trim();
+      el.textContent = lang === 'ja' ? (SOURCE_JA[el.dataset.ko] || el.dataset.ko) : el.dataset.ko;
+    });
+
+    // 내용 번역
+    const spans = document.querySelectorAll('#news-body .item-text');
+    if (lang === 'ko') {
+      spans.forEach(function(s) { if (s.dataset.ko) s.textContent = s.dataset.ko; });
+      return;
+    }
+    const status = document.getElementById('trans-status');
+    if (status) { status.style.display = 'inline'; status.textContent = '0 / ' + spans.length + ' 번역 중...'; }
+    let done = 0;
+    for (var i = 0; i < spans.length; i++) {
+      var span = spans[i];
+      if (!span.dataset.ko) span.dataset.ko = span.textContent.trim();
+      var jaText = await translateText(span.dataset.ko, lang);
+      span.textContent = jaText;
+      done++;
+      if (status) status.textContent = done + ' / ' + spans.length + ' 번역 중...';
+    }
+    if (status) {
+      status.textContent = '번역 완료 ✓';
+      setTimeout(function() { status.style.display = 'none'; }, 2500);
+    }
+  }
+  function setLang(lang) { applyLang(lang); }
+  function toSortDate(str) {
+    if (!str) return 0;
+    var iso = str.match(/(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?/);
+    if (iso) {
+      return parseInt(iso[1])*100000000 + parseInt(iso[2]||0)*1000000
+           + parseInt(iso[3]||0)*10000 + parseInt(iso[4]||0)*100 + parseInt(iso[5]||0);
+    }
+    var months = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+    var rss = str.match(/(\d{1,2})\s+(\w{3})\s+(\d{4})/);
+    if (rss) {
+      return parseInt(rss[3])*100000000 + (months[rss[2]]||0)*1000000 + parseInt(rss[1])*10000;
+    }
+    return 0;
+  }
+  function sortRows(order) {
+    var tbody = document.getElementById('news-body');
+    var arr = Array.from(tbody.querySelectorAll('tr'));
+    arr.sort(function(a, b) {
+      var da = toSortDate(a.dataset.date);
+      var db = toSortDate(b.dataset.date);
+      return order === 'desc' ? db - da : da - db;
+    });
+    arr.forEach(function(r) { tbody.appendChild(r); });
+    document.querySelectorAll('.sort-btn').forEach(function(b) { b.classList.remove('active'); });
+    var btn = document.getElementById('sort-' + order);
+    if (btn) btn.classList.add('active');
+    localStorage.setItem('riizeSort', order);
+  }
+  const ITEMS = [{"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "sm_newsroom", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_RIIZE_official", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": true}, {"source_key": "x_RIIZE_official", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": true}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_riize_weverse", "is_event": false}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}, {"source_key": "x_SMTOWNGLOBAL", "is_event": true}];
+  document.querySelectorAll('#news-body tr').forEach(function(tr, idx) {
+    var item = ITEMS[idx];
+    if (item) {
+      tr.dataset.source = item.source_key;
+      tr.dataset.event = item.is_event ? '1' : '0';
+    }
+  });
+  function filterRows(type, btn) {
+    document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    document.querySelectorAll('#news-body tr').forEach(function(tr) {
+      if (type === 'all') { tr.classList.remove('hidden'); return; }
+      if (type === 'event') { tr.classList.toggle('hidden', tr.dataset.event !== '1'); return; }
+      tr.classList.toggle('hidden', tr.dataset.source !== type);
+    });
+  }
+  applyLang(localStorage.getItem('riizeLang') || 'ko');
+  sortRows(localStorage.getItem('riizeSort') || 'desc');
+
+</script>
+</body>
+</html>
